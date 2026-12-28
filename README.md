@@ -13,9 +13,9 @@ There are three things to know:
 ```java
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import com.bringardner.simplechart.ChartPanel;
-import com.bringardner.simplechart.Dataset;
-import com.bringardner.simplechart.Series;
+import us.bringardner.parley.simplechart.ChartPanel;
+import us.bringardner.parley.simplechart.Dataset;
+import us.bringardner.parley.simplechart.Series;
 
 public class FirstChart {
     public static void main(String[] args) {
@@ -164,4 +164,4 @@ Then depend on it:
 </dependency>
 ```
 
-The checks are a program: run `com.bringardner.simplechart.test.ChartTests`.
+The checks are a program: run `us.bringardner.parley.simplechart.test.ChartTests`.
