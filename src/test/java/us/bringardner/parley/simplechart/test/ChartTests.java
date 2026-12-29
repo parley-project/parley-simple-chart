@@ -99,6 +99,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		hiddenLegendTakesNoClicks();
 		selectedAreaIsNotPannedUnseen();
 		oneMenuPerClick();
 		smallMoneyAndNumbersKeepTheirDigits();
@@ -1117,6 +1118,14 @@ public class ChartTests {
 		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 100);
 		check(chart.getOrigin().x == 0 && chart.getOrigin().y == 0, "a drag on a selected area pans nothing: "
 				+ chart.getOrigin());
+	}
+
+	private static void hiddenLegendTakesNoClicks() {
+		MenuPanel chart = menuPanel();
+		chart.setShowLegend(false);
+		paint(chart);
+		click(chart, 1, 0, false, 400, 488);
+		check(chart.getDataset().getSeries().get(0).isVisable(), "a click where the legend was hides nothing");
 	}
 
 	private static ChartPanel chartOf(Series s) {

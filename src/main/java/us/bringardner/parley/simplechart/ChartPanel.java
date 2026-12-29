@@ -1038,6 +1038,9 @@ public class ChartPanel extends JPanel {
 
 		if( showLedger) {
 			paintLedgend(g2);
+		} else {
+			// nothing left to click where it was
+			legend = new XLabel[0];
 		}
 
 		paintTitles(g2);
