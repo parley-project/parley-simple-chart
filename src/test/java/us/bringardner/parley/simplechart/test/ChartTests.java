@@ -94,6 +94,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		selectedAreaTooltipShowsLargeValues();
 		addSeriesKeepsAChosenColor();
 		System.out.println(failures == 0 ? "All tests passed" : failures + " check(s) failed");
 		if (failures > 0) {
@@ -945,6 +946,25 @@ public class ChartTests {
 		check(chosen.getColor() == Color.red && chosen.getSampleIconRendere() == icon,
 				"addSeries keeps a series' own color and icon");
 		check(plain.getColor() != null && plain.getSampleIconRendere() != null, "addSeries gives an icon and a color");
+	}
+
+	private static void selectedAreaTooltipShowsLargeValues() {
+		Series s = new Series("large");
+		s.addSample(1, 30_000_000);
+		s.addSample(2, 90_000_000);
+		Dataset data = new Dataset();
+		data.addSeries(s);
+		ChartPanel chart = new ChartPanel();
+		chart.setDataset(data);
+		chart.setSize(800, 500);
+		chart.setScale(1.5);
+		paint(chart);
+		// select the upper part of the chart, then point at it
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 900, 300);
+		move(chart, 400, 100);
+		String tip = chart.getToolTipText();
+		double value = tip == null ? 0 : Double.parseDouble(tip.substring(tip.lastIndexOf(',') + 1));
+		check(value > 30_000_000 && value < 90_000_000, "tooltip of a selected area: " + tip);
 	}
 
 	private static ChartPanel chartOf(Series s) {

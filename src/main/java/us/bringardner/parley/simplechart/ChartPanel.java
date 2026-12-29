@@ -756,7 +756,7 @@ public class ChartPanel extends JPanel {
 
 
 		double yperc = 1.0-((double)(y)/(double)selected.height);
-		double yval = ((int)(((yrange*yperc)+botYVal)*100.0))/100.0;
+		double yval = (yrange*yperc)+botYVal;
 
 
 
