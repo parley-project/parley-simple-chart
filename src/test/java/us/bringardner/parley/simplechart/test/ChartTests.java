@@ -674,6 +674,13 @@ public class ChartTests {
 				MouseEvent.BUTTON1));
 	}
 
+	/** A drag with the button let go at the end, as is needed to select an area */
+	private static void dragAndRelease(ChartPanel chart, int keys, int x1, int y1, int x2, int y2) {
+		drag(chart, keys, x1, y1, x2, y2);
+		chart.dispatchEvent(new MouseEvent(chart, MouseEvent.MOUSE_RELEASED, 0, keys, x2, y2, 1, false,
+				MouseEvent.BUTTON1));
+	}
+
 	/** True if any pixel within a few of the point differs, allowing for the width of a zoomed line */
 	private static boolean changedNear(BufferedImage a, BufferedImage b, int x, int y) {
 		for (int i = x - 6; i <= x + 6; i++) {
@@ -974,7 +981,7 @@ public class ChartTests {
 		chart.setScale(1.5);
 		paint(chart);
 		// select the upper part of the chart, then point at it
-		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 900, 300);
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 900, 300);
 		move(chart, 400, 100);
 		String tip = chart.getToolTipText();
 		double value = tip == null ? 0 : Double.parseDouble(tip.substring(tip.lastIndexOf(',') + 1));
@@ -1108,7 +1115,7 @@ public class ChartTests {
 		chart.setScale(2);
 		paint(chart);
 		chart.menus = "";
-		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
 		check(chart.menus.isEmpty(), "a Ctrl-drag selects and opens no menu: " + chart.menus);
 	}
 
@@ -1116,9 +1123,9 @@ public class ChartTests {
 		ChartPanel chart = chartOf(new Series("s"));
 		chart.setScale(2);
 		paint(chart);
-		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
 		BufferedImage selected = paint(chart);
-		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 150);
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 150);
 		check(differences(selected, paint(chart)) > 0, "a drag moves the selected area");
 		check(chart.getOrigin().x == 0 && chart.getOrigin().y == 0, "and nothing else: " + chart.getOrigin());
 	}
