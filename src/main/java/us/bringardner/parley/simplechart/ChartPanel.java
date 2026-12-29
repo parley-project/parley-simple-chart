@@ -363,6 +363,9 @@ public class ChartPanel extends JPanel {
 			@Override
 			public void mouseWheelMoved(MouseWheelEvent e) {
 
+				if( selected != null ) {
+					return;
+				}
 				if( touchPoint != null ) {
 					scale += e.getPreciseWheelRotation();
 					if( scale < .5) {
@@ -561,6 +564,10 @@ public class ChartPanel extends JPanel {
 				if( SwingUtilities.isLeftMouseButton(e) && scale > 1.0) {
 					if(touchPoint != null ) {
 						if( !e.isControlDown() ) {
+							if( selected != null ) {
+								// a selected area stays put; a pan would only show up later
+								return;
+							}
 							movePoint = e.getPoint();
 							repaintOverlay();				
 

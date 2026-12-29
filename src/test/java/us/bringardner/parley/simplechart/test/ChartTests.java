@@ -99,6 +99,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		selectedAreaIsNotPannedUnseen();
 		oneMenuPerClick();
 		smallMoneyAndNumbersKeepTheirDigits();
 		zoomedChartsAreDrawnNotEnlarged();
@@ -1106,6 +1107,16 @@ public class ChartTests {
 		chart.menus = "";
 		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
 		check(chart.menus.isEmpty(), "a Ctrl-drag selects and opens no menu: " + chart.menus);
+	}
+
+	private static void selectedAreaIsNotPannedUnseen() {
+		ChartPanel chart = chartOf(new Series("s"));
+		chart.setScale(2);
+		paint(chart);
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 100);
+		check(chart.getOrigin().x == 0 && chart.getOrigin().y == 0, "a drag on a selected area pans nothing: "
+				+ chart.getOrigin());
 	}
 
 	private static ChartPanel chartOf(Series s) {
