@@ -142,6 +142,12 @@ load.addSample(System.currentTimeMillis(), 0.75);
 chart.repaint();
 ```
 
+## Zooming
+
+1. Drag across the chart to look at one area. Click to see the whole chart again.
+2. Hold Ctrl (or Command on a Mac) and scroll to zoom. Double-click to see the whole chart again.
+3. Drag or scroll to move around a zoomed chart.
+
 ## Good to know
 
 1. Adding a second point with the same x replaces the first. Call `setKeepDuplicateX(true)` on the series to keep both.

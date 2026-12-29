@@ -2,6 +2,7 @@ package us.bringardner.parley.simplechart;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -271,6 +272,22 @@ public class ChartPanel extends JPanel {
 	}
 
 	/**
+	 * Zoom in (a negative rotation) or out, keeping what is under the mouse where it is
+	 */
+	private void zoomAt(Point at, double rotation) {
+		if( selected != null ) {
+			selected = null;
+		}
+		double next = Math.max(1.0, Math.min(3.0, scale*Math.pow(1.1, -rotation)));
+		// back at normal size the whole chart is in its place again
+		origin = next == 1.0 ? new Point(0, 0)
+				: new Point((int) Math.round(at.x-(at.x-origin.x)*next/scale),
+						(int) Math.round(at.y-(at.y-origin.y)*next/scale));
+		scale = next;
+		repaintOverlay();
+	}
+
+	/**
 	 * The selected area, moved as far as it is being dragged but not off the chart
 	 */
 	private Rectangle pannedSelection() {
@@ -379,10 +396,20 @@ public class ChartPanel extends JPanel {
 			@Override
 			public void mouseWheelMoved(MouseWheelEvent e) {
 
-				if( selected != null ) {
+				if( touchPoint == null && (e.isControlDown() || e.isMetaDown()) ) {
+					zoomAt(e.getPoint(), e.getPreciseWheelRotation());
+				} else if( touchPoint == null && (selected != null || scale <= 1.0) ) {
+					// nothing to move here, so let a scroll pane around the chart have it
+					Container outer = getParent();
+					while( outer != null && outer.getMouseWheelListeners().length == 0 ) {
+						outer = outer.getParent();
+					}
+					if( outer != null ) {
+						outer.dispatchEvent(SwingUtilities.convertMouseEvent(ChartPanel.this, e, outer));
+					}
+				} else if( selected != null ) {
 					return;
-				}
-				if( touchPoint != null ) {
+				} else if( touchPoint != null ) {
 					scale += e.getPreciseWheelRotation();
 					if( scale < .5) {
 						scale = .5;
@@ -391,8 +418,16 @@ public class ChartPanel extends JPanel {
 
 					}
 					repaintOverlay();
-				} else if( scale != 1.0) {
-					origin.y += e.getPreciseWheelRotation();
+				} else {
+					// the small steps of a trackpad must not be rounded away
+					double rotation = e.getPreciseWheelRotation();
+					int step = (int) Math.signum(rotation) * Math.max(1, (int) Math.round(Math.abs(rotation)*16));
+					if( e.isShiftDown() ) {
+						// how a sideways scroll arrives
+						origin.x -= step;
+					} else {
+						origin.y -= step;
+					}
 					repaintOverlay();
 				}
 
@@ -510,7 +545,7 @@ public class ChartPanel extends JPanel {
 						label.series.setVisable(!label.series.isVisable());
 						repaint();
 					}
-				} else if( e.getButton() == 2 && e.getClickCount()==2 ) {
+				} else if( (e.getButton() == 1 || e.getButton() == 2) && e.getClickCount()==2 ) {
 					//System.out.println("doube clicked");
 					origin = new Point(0,0);
 					scale = 1.0;

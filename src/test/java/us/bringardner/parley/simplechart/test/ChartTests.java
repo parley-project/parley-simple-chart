@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -17,6 +18,7 @@ import javax.imageio.ImageIO;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 import javax.swing.JCheckBox;
+import javax.swing.JScrollPane;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
@@ -99,6 +101,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		scrollWithCtrlOrCommandZooms();
 		dragSelectsAnArea();
 		topMarginCanBeSet();
 		hiddenLegendTakesNoClicks();
@@ -1178,6 +1181,36 @@ public class ChartTests {
 		BufferedImage before = paint(noAxes);
 		dragAndRelease(noAxes, InputEvent.BUTTON1_DOWN_MASK, 150, 60, 500, 300);
 		check(differences(before, paint(noAxes)) == 0, "without axes, as on a pie, a plain drag selects nothing");
+	}
+
+	private static void scroll(ChartPanel chart, int keys, double rotation) {
+		chart.dispatchEvent(new MouseWheelEvent(chart, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(), keys, 400,
+				250, 400, 250, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, (int) rotation, rotation));
+	}
+
+	private static void scrollWithCtrlOrCommandZooms() {
+		ChartPanel chart = chartOf(new Series("s"));
+		paint(chart);
+		scroll(chart, InputEvent.META_DOWN_MASK, -2);
+		double zoomed = chart.getScale();
+		check(zoomed > 1, "Command-scroll zooms in: " + zoomed);
+		Point origin = new Point(chart.getOrigin());
+		check(Math.abs((400 - origin.x) / zoomed - 400) < 2, "around the mouse: " + origin);
+		scroll(chart, 0, 0.4);
+		check(chart.getOrigin().y < origin.y, "a small trackpad step still moves a zoomed chart");
+		scroll(chart, InputEvent.CTRL_DOWN_MASK, 10);
+		check(chart.getScale() == 1 && chart.getOrigin().equals(new Point(0, 0)), "Ctrl-scroll zooms back out");
+		scroll(chart, InputEvent.CTRL_DOWN_MASK, -3);
+		chart.dispatchEvent(new MouseEvent(chart, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 400, 250,
+				2, false, 1));
+		check(chart.getScale() == 1, "a double-click shows the whole chart");
+		JScrollPane pane = new JScrollPane(chart);
+		pane.setSize(600, 300);
+		pane.doLayout();
+		pane.getViewport().doLayout();
+		pane.validate();
+		scroll(chart, 0, 3);
+		check(pane.getViewport().getViewPosition().y > 0, "a plain scroll at normal size scrolls a pane around the chart");
 	}
 
 	private static ChartPanel chartOf(Series s) {
