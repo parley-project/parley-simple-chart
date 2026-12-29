@@ -31,6 +31,10 @@ public class LargeNumberYLabelRenderer extends DefaultYLabelRenderer {
 			suffix = "K ";
 		}
 
-		return new DecimalFormat("0.##").format(value/unit)+suffix;
+		DecimalFormat format = new DecimalFormat("0.##");
+		if( Math.abs(value) < 1 ) {
+			format.setMaximumFractionDigits(decimalsFor(value));
+		}
+		return format.format(value/unit)+suffix;
 	}
 }

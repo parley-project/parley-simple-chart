@@ -9,6 +9,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.imageio.ImageIO;
@@ -37,6 +38,8 @@ import us.bringardner.parley.simplechart.ISeries;
 import us.bringardner.parley.simplechart.LineTool;
 import us.bringardner.parley.simplechart.HiLoSeries;
 import us.bringardner.parley.simplechart.DoubleSample;
+import us.bringardner.parley.simplechart.CurrencyYLabelRenderer;
+import us.bringardner.parley.simplechart.LargeNumberYLabelRenderer;
 import us.bringardner.parley.simplechart.Series;
 
 /**
@@ -94,6 +97,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		smallMoneyAndNumbersKeepTheirDigits();
 		zoomedChartsAreDrawnNotEnlarged();
 		highResolutionScreensGetEveryPixel();
 		smallValuesKeepTheirDigits();
@@ -1027,6 +1031,22 @@ public class ChartTests {
 		chart.setScale(3);
 		check(differences(paint(chart), zoomed) == 0 && differences(normal, zoomed) > 0,
 				"changing the zoom draws the chart again");
+	}
+
+	private static void smallMoneyAndNumbersKeepTheirDigits() {
+		Locale before = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.US);
+			LabelRenderer money = new CurrencyYLabelRenderer();
+			check(money.format(0.0015).equals("$0.0015") && money.format(0.5).equals("$0.50")
+					&& money.format(0).equals("$0.00") && money.format(1234.5).equals("$1,234.50"),
+					"money: " + money.format(0.0015) + " " + money.format(0.5));
+			LabelRenderer large = new LargeNumberYLabelRenderer();
+			check(large.format(0.0015).equals("0.0015") && large.format(0.5).equals("0.5")
+					&& large.format(2500).equals("2.5K "), "large numbers: " + large.format(0.0015));
+		} finally {
+			Locale.setDefault(before);
+		}
 	}
 
 	private static ChartPanel chartOf(Series s) {

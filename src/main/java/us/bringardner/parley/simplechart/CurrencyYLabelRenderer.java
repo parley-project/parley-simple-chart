@@ -13,6 +13,13 @@ public class CurrencyYLabelRenderer extends DefaultYLabelRenderer {
 	
 	@Override
 	public String format(double value) {
+		int decimals = decimalsFor(value);
+		if( Math.abs(value) < 1 && decimals > formatter.getMaximumFractionDigits() ) {
+			// a copy, so that other values keep the usual decimals of the currency
+			NumberFormat precise = (NumberFormat) formatter.clone();
+			precise.setMaximumFractionDigits(decimals);
+			return precise.format(value);
+		}
 		return formatter.format(value);
 	}
 	

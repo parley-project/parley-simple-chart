@@ -10,6 +10,14 @@ public abstract class LabelRenderer {
 
 	/** Two decimals, or as many as a value below one needs to be told apart */
 	public String format(double value){
+		return String.format("%."+decimalsFor(value)+"f", value);
+	}
+
+	/**
+	 * How many decimals to show: two, or for a value below one as many as are
+	 * needed to tell it from its neighbors
+	 */
+	protected static int decimalsFor(double value) {
 		int decimals = 2;
 		double size = Math.abs(value);
 		if( size > 1e-12 && size < 1 ) {
@@ -19,7 +27,7 @@ public abstract class LabelRenderer {
 				scale *= 10;
 			}
 		}
-		return String.format("%."+decimals+"f", value);
+		return decimals;
 	}
 	
 	/**
