@@ -8,6 +8,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -200,6 +201,7 @@ public class ChartPanel extends JPanel {
 	// the axes, legend and data as last drawn, so that moving the mouse does not draw them again
 	private transient BufferedImage chartImage;
 	private volatile boolean chartImageCurrent;
+	private transient double chartImageScale;
 	// the tooltip delays belong to the whole application: changed only while the mouse is here
 	private boolean tooltipDelaysChanged;
 	private int savedInitialDelay;
@@ -634,9 +636,14 @@ public class ChartPanel extends JPanel {
 	 * Draw the chart into an image. Call this on the UI thread, like any painting.
 	 */
 	private BufferedImage renderImage() {
-		BufferedImage image = new BufferedImage(getWidth(), getHeight(), BufferedImage.TYPE_INT_RGB);
+		// as sharp as on the screen the panel is on
+		GraphicsConfiguration screen = getGraphicsConfiguration();
+		double pixelScale = screen == null ? 1 : pixelScale(screen.getDefaultTransform().getScaleX());
+		BufferedImage image = new BufferedImage(pixels(getWidth(), pixelScale), pixels(getHeight(), pixelScale),
+				BufferedImage.TYPE_INT_RGB);
 		Graphics2D g2 = image.createGraphics();
 		try {
+			g2.scale(pixelScale, pixelScale);
 			paintData(g2);
 		} finally {
 			g2.dispose();
@@ -904,21 +911,37 @@ public class ChartPanel extends JPanel {
 	}
 
 	/**
-	 * The drawn data, drawn again only if it is out of date or the size changed
+	 * How many screen pixels there are to one unit of the panel: 2 on a Retina screen
 	 */
-	private BufferedImage chartImage() {
-		int w = getWidth();
-		int h = getHeight();
-		boolean sameSize = chartImage != null && chartImage.getWidth() == w && chartImage.getHeight() == h;
+	private static double pixelScale(double scale) {
+		scale = Math.abs(scale);
+		return scale > 1 ? Math.min(scale, 4) : 1;
+	}
+
+	private static int pixels(int length, double pixelScale) {
+		return (int) Math.ceil(length*pixelScale);
+	}
+
+	/**
+	 * The drawn data, with a pixel for each pixel of the screen, drawn again only if
+	 * it is out of date or the size changed
+	 */
+	private BufferedImage chartImage(double pixelScale) {
+		int w = pixels(getWidth(), pixelScale);
+		int h = pixels(getHeight(), pixelScale);
+		boolean sameSize = chartImage != null && chartImage.getWidth() == w && chartImage.getHeight() == h
+				&& chartImageScale == pixelScale;
 		if( !sameSize || !chartImageCurrent ) {
 			if( !sameSize ) {
 				chartImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+				chartImageScale = pixelScale;
 			}
 			// set first so that a change made while drawing is not lost
 			chartImageCurrent = true;
 			boolean drawn = false;
 			Graphics2D g2 = chartImage.createGraphics();
 			try {
+				g2.scale(pixelScale, pixelScale);
 				paintData(g2);
 				drawn = true;
 			} finally {
@@ -1049,7 +1072,10 @@ public class ChartPanel extends JPanel {
 		Graphics2D g2 = (Graphics2D) g1;
 		// for what is drawn where the mouse is, whatever the zoom
 		Graphics2D screen = (Graphics2D) g2.create();
-		BufferedImage img = chartImage();
+		double pixelScale = pixelScale(g2.getTransform().getScaleX());
+		BufferedImage img = chartImage(pixelScale);
+		int width = getWidth();
+		int height = getHeight();
 		// zooming out or panning leaves parts of the panel the image does not cover
 		g2.setColor(Color.white);
 		g2.fillRect(0, 0, getWidth(), getHeight());
@@ -1064,10 +1090,9 @@ public class ChartPanel extends JPanel {
 
 		if( selected != null ) {
 			// the panel may have shrunk since the area was selected
-			selected = selected.intersection(new Rectangle(0, 0, img.getWidth(), img.getHeight()));
+			selected = selected.intersection(new Rectangle(0, 0, width, height));
 		}
 		if( selected != null && selected.width>0 && selected.height>0) {
-			img = img.getSubimage(selected.x,selected.y,selected.width,selected.height);
 			double w = getWidth()/selected.getWidth();
 			double h = getHeight()/selected.getHeight();
 
@@ -1084,11 +1109,15 @@ public class ChartPanel extends JPanel {
 		//System.out.println("drag="+x+","+y+" zoom="+zoomPoint+" touch="+touchPoint);
 
 
-		g2.drawImage(img, 0, 0, null);
+		// the part of the chart to show, in panel units, taken from the image in pixels
+		Rectangle view = selected != null ? selected : new Rectangle(0, 0, width, height);
+		g2.drawImage(img, 0, 0, view.width, view.height,
+				pixels(view.x, pixelScale), pixels(view.y, pixelScale),
+				pixels(view.x+view.width, pixelScale), pixels(view.y+view.height, pixelScale), null);
 
 		Graphics2D overlay = (Graphics2D) g2.create();
 		try {
-			overlay.clipRect(0, 0, img.getWidth(), img.getHeight());
+			overlay.clipRect(0, 0, view.width, view.height);
 			if( selected != null ) {
 				overlay.translate(-selected.x, -selected.y);
 			}

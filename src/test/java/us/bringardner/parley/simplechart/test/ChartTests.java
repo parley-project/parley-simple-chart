@@ -94,6 +94,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		highResolutionScreensGetEveryPixel();
 		smallValuesKeepTheirDigits();
 		selectedAreaTooltipShowsLargeValues();
 		addSeriesKeepsAChosenColor();
@@ -974,6 +975,35 @@ public class ChartTests {
 		LabelRenderer y = new DefaultYLabelRenderer();
 		check(y.format(0.5).equals("0.50") && y.format(-0.0015).equals("-0.0015") && y.format(12.345678).equals("12.35"),
 				"other values keep two decimals");
+	}
+
+	private static void highResolutionScreensGetEveryPixel() {
+		ChartPanel chart = chartOf(new Series("s"));
+		BufferedImage sharp = paintAt(chart, 2);
+		int fine = 0;
+		for (int x = 0; x + 1 < sharp.getWidth(); x += 2) {
+			for (int y = 0; y + 1 < sharp.getHeight(); y += 2) {
+				int rgb = sharp.getRGB(x, y);
+				if (sharp.getRGB(x + 1, y) != rgb || sharp.getRGB(x, y + 1) != rgb) {
+					fine++;
+				}
+			}
+		}
+		check(fine > 100, "at twice the resolution the chart has detail smaller than a unit: " + fine);
+		check(differences(paint(chart), paint(chart)) == 0, "back at normal resolution the chart is stable");
+	}
+
+	private static BufferedImage paintAt(ChartPanel chart, double scale) {
+		BufferedImage image = new BufferedImage((int) (chart.getWidth() * scale), (int) (chart.getHeight() * scale),
+				BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		try {
+			g.scale(scale, scale);
+			chart.paint(g);
+		} finally {
+			g.dispose();
+		}
+		return image;
 	}
 
 	private static ChartPanel chartOf(Series s) {
