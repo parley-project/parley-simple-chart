@@ -460,7 +460,9 @@ public class ChartPanel extends JPanel {
 						} else if( movePoint != null ) {
 							origin.x -= touchPoint.x-movePoint.x;
 							origin.y -= touchPoint.y-movePoint.y;
-						} else if( selectPoint != null) {
+						} else if( selectPoint != null && Math.abs(selectPoint.x-touchPoint.x) >= 8
+								&& Math.abs(selectPoint.y-touchPoint.y) >= 8 ) {
+							// anything smaller is a shaky click, not an area
 							selected = chartArea(touchPoint, selectPoint);
 						}
 					}
@@ -579,9 +581,15 @@ public class ChartPanel extends JPanel {
 					}
 				}
 
-				if( SwingUtilities.isLeftMouseButton(e) && scale > 1.0) {
+				if( SwingUtilities.isLeftMouseButton(e) ) {
 					if(touchPoint != null ) {
-						if( !e.isControlDown() ) {
+						// with the whole chart showing there is nothing to pan, so a drag selects
+						boolean select = e.isControlDown()
+								|| (selected == null && scale <= 1.0 && isShowAxis());
+						if( !select ) {
+							if( selected == null && scale <= 1.0 ) {
+								return;
+							}
 							movePoint = e.getPoint();
 							repaintOverlay();				
 

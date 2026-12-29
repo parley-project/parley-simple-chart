@@ -99,6 +99,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		dragSelectsAnArea();
 		topMarginCanBeSet();
 		hiddenLegendTakesNoClicks();
 		draggingMovesASelectedArea();
@@ -1159,6 +1160,24 @@ public class ChartTests {
 		chart.setTitle("Title");
 		paint(chart);
 		check(chart.getYpad() > 100, "the title takes room above that");
+	}
+
+	private static void dragSelectsAnArea() {
+		ChartPanel chart = chartOf(new Series("s"));
+		BufferedImage whole = paint(chart);
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 304, 203);
+		check(differences(whole, paint(chart)) == 0, "a shaky click selects nothing");
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK, 150, 60, 500, 300);
+		check(differences(whole, paint(chart)) > 0, "a drag at normal size selects an area");
+		click(chart, 1, 0, false, 400, 250);
+		check(differences(whole, paint(chart)) == 0, "a click shows the whole chart again");
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
+		check(differences(whole, paint(chart)) > 0, "so does a Ctrl-drag");
+		ChartPanel noAxes = chartOf(new Series("s"));
+		noAxes.setShowAxis(false);
+		BufferedImage before = paint(noAxes);
+		dragAndRelease(noAxes, InputEvent.BUTTON1_DOWN_MASK, 150, 60, 500, 300);
+		check(differences(before, paint(noAxes)) == 0, "without axes, as on a pie, a plain drag selects nothing");
 	}
 
 	private static ChartPanel chartOf(Series s) {
