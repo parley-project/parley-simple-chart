@@ -8,9 +8,19 @@ public abstract class LabelRenderer {
 		
 	}
 
+	/** Two decimals, or as many as a value below one needs to be told apart */
 	public String format(double value){
-		return String.format("%.2f", value);
-	}; 
+		int decimals = 2;
+		double size = Math.abs(value);
+		if( size > 1e-12 && size < 1 ) {
+			double scale = 100;
+			while( decimals < 15 && Math.abs(Math.rint(size*scale)/scale - size) > size*0.0005 ) {
+				decimals++;
+				scale *= 10;
+			}
+		}
+		return String.format("%."+decimals+"f", value);
+	}
 	
 	/**
 	 * Render a label for an item in a chart

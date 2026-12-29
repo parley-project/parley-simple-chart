@@ -94,6 +94,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		smallValuesKeepTheirDigits();
 		selectedAreaTooltipShowsLargeValues();
 		addSeriesKeepsAChosenColor();
 		System.out.println(failures == 0 ? "All tests passed" : failures + " check(s) failed");
@@ -965,6 +966,14 @@ public class ChartTests {
 		String tip = chart.getToolTipText();
 		double value = tip == null ? 0 : Double.parseDouble(tip.substring(tip.lastIndexOf(',') + 1));
 		check(value > 30_000_000 && value < 90_000_000, "tooltip of a selected area: " + tip);
+	}
+
+	private static void smallValuesKeepTheirDigits() {
+		checkAxis(new DefaultYLabelRenderer(), 0.001, 0.004,
+				"0.001 0.0015 0.002 0.0025 0.003 0.0035 0.004");
+		LabelRenderer y = new DefaultYLabelRenderer();
+		check(y.format(0.5).equals("0.50") && y.format(-0.0015).equals("-0.0015") && y.format(12.345678).equals("12.35"),
+				"other values keep two decimals");
 	}
 
 	private static ChartPanel chartOf(Series s) {
