@@ -20,6 +20,7 @@ import java.awt.event.MouseMotionListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -191,7 +192,8 @@ public class ChartPanel extends JPanel {
 	private Point marker = null;
 	private Point movePoint;
 	private Point selectPoint;
-	private Rectangle selected;
+	// in fractions of a chart unit: when zoomed far in, a whole unit is many pixels
+	private Rectangle2D.Double selected;
 
 
 	//  internal only
@@ -290,15 +292,21 @@ public class ChartPanel extends JPanel {
 	/**
 	 * The selected area, moved as far as it is being dragged but not off the chart
 	 */
-	private Rectangle pannedSelection() {
-		Rectangle ret = new Rectangle(selected);
-		if( touchPoint != null && movePoint != null ) {
-			ret.x += (int) Math.round((touchPoint.x-movePoint.x)*selected.getWidth()/getWidth());
-			ret.y += (int) Math.round((touchPoint.y-movePoint.y)*selected.getHeight()/getHeight());
-			ret.x = Math.max(0, Math.min(ret.x, getWidth()-ret.width));
-			ret.y = Math.max(0, Math.min(ret.y, getHeight()-ret.height));
+	private Rectangle2D.Double pannedSelection() {
+		if( touchPoint == null || movePoint == null ) {
+			return selected;
 		}
-		return ret;
+		return movedSelection(touchPoint.x-movePoint.x, touchPoint.y-movePoint.y);
+	}
+
+	/**
+	 * The selected area moved by a distance on the screen, stopping at the edges of the chart
+	 */
+	private Rectangle2D.Double movedSelection(double right, double down) {
+		double x = selected.x + right*selected.width/getWidth();
+		double y = selected.y + down*selected.height/getHeight();
+		return new Rectangle2D.Double(Math.max(0, Math.min(x, getWidth()-selected.width)),
+				Math.max(0, Math.min(y, getHeight()-selected.height)), selected.width, selected.height);
 	}
 
 	/**
@@ -331,8 +339,8 @@ public class ChartPanel extends JPanel {
 	 */
 	private Point toChart(Point screen) {
 		if( selected != null && getWidth() > 0 && getHeight() > 0 ) {
-			return new Point(selected.x + (int) (screen.x*selected.getWidth()/getWidth()),
-					selected.y + (int) (screen.y*selected.getHeight()/getHeight()));
+			return new Point((int) (selected.x + screen.x*selected.width/getWidth()),
+					(int) (selected.y + screen.y*selected.height/getHeight()));
 		}
 		return new Point((int) translateX(screen.x), (int) translateY(screen.y));
 	}
@@ -408,7 +416,7 @@ public class ChartPanel extends JPanel {
 
 				if( touchPoint == null && (e.isControlDown() || e.isMetaDown()) ) {
 					zoomAt(e.getPoint(), e.getPreciseWheelRotation());
-				} else if( touchPoint == null && (selected != null || scale <= 1.0) ) {
+				} else if( touchPoint == null && selected == null && scale <= 1.0 ) {
 					// nothing to move here, so let a scroll pane around the chart have it
 					Container outer = getParent();
 					while( outer != null && outer.getMouseWheelListeners().length == 0 ) {
@@ -417,7 +425,7 @@ public class ChartPanel extends JPanel {
 					if( outer != null ) {
 						outer.dispatchEvent(SwingUtilities.convertMouseEvent(ChartPanel.this, e, outer));
 					}
-				} else if( selected != null ) {
+				} else if( selected != null && touchPoint != null ) {
 					return;
 				} else if( touchPoint != null ) {
 					scale += e.getPreciseWheelRotation();
@@ -432,8 +440,11 @@ public class ChartPanel extends JPanel {
 					// the small steps of a trackpad must not be rounded away
 					double rotation = e.getPreciseWheelRotation();
 					int step = (int) Math.signum(rotation) * Math.max(1, (int) Math.round(Math.abs(rotation)*16));
-					if( e.isShiftDown() ) {
-						// how a sideways scroll arrives
+					// shift is how a sideways scroll arrives
+					boolean sideways = e.isShiftDown();
+					if( selected != null ) {
+						selected = movedSelection(sideways ? step : 0, sideways ? 0 : step);
+					} else if( sideways ) {
 						origin.x -= step;
 					} else {
 						origin.y -= step;
@@ -508,7 +519,9 @@ public class ChartPanel extends JPanel {
 						} else if( selectPoint != null && Math.abs(selectPoint.x-touchPoint.x) >= 8
 								&& Math.abs(selectPoint.y-touchPoint.y) >= 8 ) {
 							// anything smaller is a shaky click, not an area
-							selected = chartArea(touchPoint, selectPoint);
+							Rectangle area = chartArea(touchPoint, selectPoint);
+							selected = area == null ? null
+									: new Rectangle2D.Double(area.x, area.y, area.width, area.height);
 						}
 					}
 					setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
@@ -835,8 +848,8 @@ public class ChartPanel extends JPanel {
 		//  x 600=1:10  - 804= 2:11
 		// marker x=  676 = 1:33
 
-		int realX = selected.x;
-		int realX2 = selected.x+selected.width;
+		int realX = (int) selected.x;
+		int realX2 = (int) (selected.x+selected.width);
 
 		double topXVal = dataset.getValForPoint(realX-xpad, xlimit,dataset.getMinX(), dataset.getMaxX(), xpad);
 
@@ -861,8 +874,8 @@ public class ChartPanel extends JPanel {
 
 
 
-		int realY = selected.y;
-		int realY2 = selected.y+selected.height;
+		int realY = (int) selected.y;
+		int realY2 = (int) (selected.y+selected.height);
 
 		double topYVal = dataset.getValForPoint(ylimit-realY, ylimit,dataset.getMinY(), dataset.getMaxY(), ypad);
 
@@ -1192,7 +1205,8 @@ public class ChartPanel extends JPanel {
 		Graphics2D g2 = (Graphics2D) g1;
 		// for what is drawn where the mouse is, whatever the zoom
 		Graphics2D screen = (Graphics2D) g2.create();
-		double pixelScale = pixelScale(g2.getTransform().getScaleX());
+		// while it is being dragged, draw a quarter of the pixels so that it keeps up
+		double pixelScale = movePoint != null ? 1 : pixelScale(g2.getTransform().getScaleX());
 		int width = getWidth();
 		int height = getHeight();
 		int x = origin.x;
@@ -1206,11 +1220,13 @@ public class ChartPanel extends JPanel {
 
 		if( selected != null ) {
 			// the panel may have shrunk since the area was selected
-			selected = selected.intersection(new Rectangle(0, 0, width, height));
+			Rectangle2D.Double inside = new Rectangle2D.Double();
+			Rectangle2D.intersect(selected, new Rectangle(0, 0, width, height), inside);
+			selected = inside;
 		}
 		// where each part of the chart goes on the panel
 		AffineTransform zoom = new AffineTransform();
-		Rectangle area = null;
+		Rectangle2D.Double area = null;
 		if( selected != null && selected.width>0 && selected.height>0) {
 			area = pannedSelection();
 			zoom.scale(width/area.getWidth(), height/area.getHeight());

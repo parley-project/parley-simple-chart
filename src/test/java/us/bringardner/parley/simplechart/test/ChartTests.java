@@ -102,6 +102,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		selectedAreaMovesSmoothly();
 		resetScaleShowsTheWholeChart();
 		scrollWithCtrlOrCommandZooms();
 		dragSelectsAnArea();
@@ -1245,6 +1246,21 @@ public class ChartTests {
 			button((java.awt.Container) pair[0], "Reset Scale").doClick();
 			check(differences(whole, paint(chart)) == 0, "Reset Scale shows the whole chart: " + pair[0].getClass().getSimpleName());
 		}
+	}
+
+	private static void selectedAreaMovesSmoothly() {
+		ChartPanel chart = chartOf(new Series("s"));
+		paint(chart);
+		// a small area, so that one chart unit is many pixels
+		dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 380, 250);
+		BufferedImage start = paint(chart);
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 400, 250, 399, 249);
+		check(differences(start, paint(chart)) > 0, "a drag of one pixel moves a selected area");
+		chart.dispatchEvent(new MouseEvent(chart, MouseEvent.MOUSE_RELEASED, 0, 0, 399, 249, 1, false,
+				MouseEvent.BUTTON1));
+		BufferedImage moved = paint(chart);
+		scroll(chart, 0, 2);
+		check(differences(moved, paint(chart)) > 0, "a scroll moves a selected area");
 	}
 
 	private static ChartPanel chartOf(Series s) {
