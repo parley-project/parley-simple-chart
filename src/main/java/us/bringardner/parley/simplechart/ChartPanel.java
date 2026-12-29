@@ -710,24 +710,8 @@ public class ChartPanel extends JPanel {
 			}
 		});
 
-		JMenuItem paste = new JMenuItem("Paste");
-		paste.addActionListener(new AbstractAction() {
-
-			/**
-			 * 
-			 */
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				System.out.println("Paste");
-
-			}
-		});
-
 		popupmenu.add(cut); 
 		popupmenu.add(copy); 
-		popupmenu.add(paste);  
 	}
 
 	/**
