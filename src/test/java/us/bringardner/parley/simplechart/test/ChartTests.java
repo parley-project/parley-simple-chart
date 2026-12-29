@@ -94,6 +94,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		zoomedChartsAreDrawnNotEnlarged();
 		highResolutionScreensGetEveryPixel();
 		smallValuesKeepTheirDigits();
 		selectedAreaTooltipShowsLargeValues();
@@ -1004,6 +1005,28 @@ public class ChartTests {
 			g.dispose();
 		}
 		return image;
+	}
+
+	private static void zoomedChartsAreDrawnNotEnlarged() {
+		ChartPanel chart = chartOf(new Series("s"));
+		chart.setScale(3);
+		BufferedImage zoomed = paint(chart);
+		// an enlarged picture would be made of 3 x 3 blocks of one color
+		int fine = 0;
+		for (int x = 0; x + 2 < zoomed.getWidth(); x += 3) {
+			for (int y = 0; y + 2 < zoomed.getHeight(); y += 3) {
+				int rgb = zoomed.getRGB(x, y);
+				if (zoomed.getRGB(x + 2, y) != rgb || zoomed.getRGB(x, y + 2) != rgb) {
+					fine++;
+				}
+			}
+		}
+		check(fine > 100, "a zoomed chart has detail smaller than the zoom: " + fine);
+		chart.setScale(1);
+		BufferedImage normal = paint(chart);
+		chart.setScale(3);
+		check(differences(paint(chart), zoomed) == 0 && differences(normal, zoomed) > 0,
+				"changing the zoom draws the chart again");
 	}
 
 	private static ChartPanel chartOf(Series s) {

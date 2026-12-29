@@ -18,6 +18,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -202,6 +203,7 @@ public class ChartPanel extends JPanel {
 	private transient BufferedImage chartImage;
 	private volatile boolean chartImageCurrent;
 	private transient double chartImageScale;
+	private transient AffineTransform chartImageView;
 	// the tooltip delays belong to the whole application: changed only while the mouse is here
 	private boolean tooltipDelaysChanged;
 	private int savedInitialDelay;
@@ -923,25 +925,31 @@ public class ChartPanel extends JPanel {
 	}
 
 	/**
-	 * The drawn data, with a pixel for each pixel of the screen, drawn again only if
-	 * it is out of date or the size changed
+	 * The drawn data as it is to be shown, with a pixel for each pixel of the screen,
+	 * drawn again only if it is out of date or the size or the zoom and pan changed
 	 */
-	private BufferedImage chartImage(double pixelScale) {
+	private BufferedImage chartImage(double pixelScale, AffineTransform view) {
 		int w = pixels(getWidth(), pixelScale);
 		int h = pixels(getHeight(), pixelScale);
 		boolean sameSize = chartImage != null && chartImage.getWidth() == w && chartImage.getHeight() == h
 				&& chartImageScale == pixelScale;
-		if( !sameSize || !chartImageCurrent ) {
+		if( !sameSize || !chartImageCurrent || !view.equals(chartImageView) ) {
 			if( !sameSize ) {
 				chartImage = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
 				chartImageScale = pixelScale;
 			}
 			// set first so that a change made while drawing is not lost
 			chartImageCurrent = true;
+			chartImageView = view;
 			boolean drawn = false;
 			Graphics2D g2 = chartImage.createGraphics();
 			try {
 				g2.scale(pixelScale, pixelScale);
+				// zooming out or panning leaves parts of the panel the chart does not cover
+				g2.setColor(Color.white);
+				g2.fillRect(0, 0, getWidth(), getHeight());
+				// lines and text are drawn at the zoomed size, not enlarged afterwards
+				g2.transform(view);
 				paintData(g2);
 				drawn = true;
 			} finally {
@@ -1073,12 +1081,8 @@ public class ChartPanel extends JPanel {
 		// for what is drawn where the mouse is, whatever the zoom
 		Graphics2D screen = (Graphics2D) g2.create();
 		double pixelScale = pixelScale(g2.getTransform().getScaleX());
-		BufferedImage img = chartImage(pixelScale);
 		int width = getWidth();
 		int height = getHeight();
-		// zooming out or panning leaves parts of the panel the image does not cover
-		g2.setColor(Color.white);
-		g2.fillRect(0, 0, getWidth(), getHeight());
 		int x = origin.x;
 		int y = origin.y;
 		if( touchPoint != null ) {
@@ -1092,35 +1096,29 @@ public class ChartPanel extends JPanel {
 			// the panel may have shrunk since the area was selected
 			selected = selected.intersection(new Rectangle(0, 0, width, height));
 		}
+		// where each part of the chart goes on the panel
+		AffineTransform zoom = new AffineTransform();
 		if( selected != null && selected.width>0 && selected.height>0) {
-			double w = getWidth()/selected.getWidth();
-			double h = getHeight()/selected.getHeight();
-
-			g2.scale(w, h);
-
-
+			zoom.scale(width/selected.getWidth(), height/selected.getHeight());
+			zoom.translate(-selected.x, -selected.y);
 		} else {
 			selected = null;
-			g2.translate(x, y);
-			g2.scale(scale, scale);
+			zoom.translate(x, y);
+			zoom.scale(scale, scale);
 		}
+		BufferedImage img = chartImage(pixelScale, zoom);
 
 
 		//System.out.println("drag="+x+","+y+" zoom="+zoomPoint+" touch="+touchPoint);
 
 
-		// the part of the chart to show, in panel units, taken from the image in pixels
-		Rectangle view = selected != null ? selected : new Rectangle(0, 0, width, height);
-		g2.drawImage(img, 0, 0, view.width, view.height,
-				pixels(view.x, pixelScale), pixels(view.y, pixelScale),
-				pixels(view.x+view.width, pixelScale), pixels(view.y+view.height, pixelScale), null);
+		g2.drawImage(img, 0, 0, width, height, 0, 0, pixels(width, pixelScale), pixels(height, pixelScale), null);
 
+		// the crosshair and tools are placed on the chart, so they follow the zoom
 		Graphics2D overlay = (Graphics2D) g2.create();
 		try {
-			overlay.clipRect(0, 0, view.width, view.height);
-			if( selected != null ) {
-				overlay.translate(-selected.x, -selected.y);
-			}
+			overlay.transform(zoom);
+			overlay.clip(selected != null ? selected : new Rectangle(0, 0, width, height));
 			paintOverlay(overlay);
 			if( tool != null ) {
 				tool.draw(overlay);
