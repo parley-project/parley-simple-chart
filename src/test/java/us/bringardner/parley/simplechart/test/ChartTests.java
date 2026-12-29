@@ -99,6 +99,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		topMarginCanBeSet();
 		hiddenLegendTakesNoClicks();
 		selectedAreaIsNotPannedUnseen();
 		oneMenuPerClick();
@@ -1126,6 +1127,17 @@ public class ChartTests {
 		paint(chart);
 		click(chart, 1, 0, false, 400, 488);
 		check(chart.getDataset().getSeries().get(0).isVisable(), "a click where the legend was hides nothing");
+	}
+
+	private static void topMarginCanBeSet() {
+		ChartPanel chart = chartOf(new Series("s"));
+		BufferedImage before = paint(chart);
+		chart.setYpad(100);
+		BufferedImage after = paint(chart);
+		check(chart.getYpad() == 100 && differences(before, after) > 0, "setYpad moves the data down: " + chart.getYpad());
+		chart.setTitle("Title");
+		paint(chart);
+		check(chart.getYpad() > 100, "the title takes room above that");
 	}
 
 	private static ChartPanel chartOf(Series s) {

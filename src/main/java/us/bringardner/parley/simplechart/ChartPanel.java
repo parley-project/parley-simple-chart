@@ -174,7 +174,9 @@ public class ChartPanel extends JPanel {
 	private LabelRenderer yrenderer = new DefaultYLabelRenderer();
 	private LabelRenderer xrenderer = new DefaultXLabelRenderer();
 	private int xpad=90;
-	private int ypad=75;
+	// the space above the data, as set; ypad adds the room the title takes
+	private int topMargin=20;
+	private int ypad=20;
 	private int xlimit;
 	private int ylimit;
 	int testX = 600;
@@ -902,6 +904,7 @@ public class ChartPanel extends JPanel {
 
 	public void setYpad(int ypad) {
 		chartImageCurrent = false;
+		this.topMargin = ypad;
 		this.ypad = ypad;
 	}
 
@@ -1012,7 +1015,7 @@ public class ChartPanel extends JPanel {
 
 		int w = getWidth();
 		int h = getHeight();
-		ypad = 20;
+		ypad = topMargin;
 
 
 		g2.setColor(Color.white);
