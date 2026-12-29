@@ -271,6 +271,20 @@ public class ChartPanel extends JPanel {
 	}
 
 	/**
+	 * The selected area, moved as far as it is being dragged but not off the chart
+	 */
+	private Rectangle pannedSelection() {
+		Rectangle ret = new Rectangle(selected);
+		if( touchPoint != null && movePoint != null ) {
+			ret.x += (int) Math.round((touchPoint.x-movePoint.x)*selected.getWidth()/getWidth());
+			ret.y += (int) Math.round((touchPoint.y-movePoint.y)*selected.getHeight()/getHeight());
+			ret.x = Math.max(0, Math.min(ret.x, getWidth()-ret.width));
+			ret.y = Math.max(0, Math.min(ret.y, getHeight()-ret.height));
+		}
+		return ret;
+	}
+
+	/**
 	 * The part of the chart between two points on the screen, or null if there is none
 	 */
 	private Rectangle chartArea(Point from, Point to) {
@@ -441,7 +455,9 @@ public class ChartPanel extends JPanel {
 
 				if( e.getButton() == 1 ) {
 					if( touchPoint != null ) {
-						if( movePoint != null ) {
+						if( movePoint != null && selected != null ) {
+							selected = pannedSelection();
+						} else if( movePoint != null ) {
 							origin.x -= touchPoint.x-movePoint.x;
 							origin.y -= touchPoint.y-movePoint.y;
 						} else if( selectPoint != null) {
@@ -566,10 +582,6 @@ public class ChartPanel extends JPanel {
 				if( SwingUtilities.isLeftMouseButton(e) && scale > 1.0) {
 					if(touchPoint != null ) {
 						if( !e.isControlDown() ) {
-							if( selected != null ) {
-								// a selected area stays put; a pan would only show up later
-								return;
-							}
 							movePoint = e.getPoint();
 							repaintOverlay();				
 
@@ -1145,9 +1157,11 @@ public class ChartPanel extends JPanel {
 		}
 		// where each part of the chart goes on the panel
 		AffineTransform zoom = new AffineTransform();
+		Rectangle area = null;
 		if( selected != null && selected.width>0 && selected.height>0) {
-			zoom.scale(width/selected.getWidth(), height/selected.getHeight());
-			zoom.translate(-selected.x, -selected.y);
+			area = pannedSelection();
+			zoom.scale(width/area.getWidth(), height/area.getHeight());
+			zoom.translate(-area.x, -area.y);
 		} else {
 			selected = null;
 			zoom.translate(x, y);
@@ -1165,7 +1179,7 @@ public class ChartPanel extends JPanel {
 		Graphics2D overlay = (Graphics2D) g2.create();
 		try {
 			overlay.transform(zoom);
-			overlay.clip(selected != null ? selected : new Rectangle(0, 0, width, height));
+			overlay.clip(area != null ? area : new Rectangle(0, 0, width, height));
 			paintOverlay(overlay);
 			if( tool != null ) {
 				tool.draw(overlay);
@@ -1177,7 +1191,9 @@ public class ChartPanel extends JPanel {
 		if( touchPoint != null ) {
 			if( selectPoint != null ) {
 				screen.setColor(Color.black);
-				screen.draw3DRect(touchPoint.x,touchPoint.y, selectPoint.x-touchPoint.x,selectPoint.y - touchPoint.y, true);
+				// a rectangle with a negative size is not drawn, so start at the top left
+				screen.draw3DRect(Math.min(touchPoint.x, selectPoint.x), Math.min(touchPoint.y, selectPoint.y),
+						Math.abs(selectPoint.x-touchPoint.x), Math.abs(selectPoint.y-touchPoint.y), true);
 			} 
 		}
 		screen.dispose();

@@ -101,7 +101,8 @@ public class ChartTests {
 		samplesCanBeReadWhileAdding();
 		topMarginCanBeSet();
 		hiddenLegendTakesNoClicks();
-		selectedAreaIsNotPannedUnseen();
+		draggingMovesASelectedArea();
+		selectionBoxShowsInEveryDirection();
 		oneMenuPerClick();
 		smallMoneyAndNumbersKeepTheirDigits();
 		zoomedChartsAreDrawnNotEnlarged();
@@ -1111,14 +1112,27 @@ public class ChartTests {
 		check(chart.menus.isEmpty(), "a Ctrl-drag selects and opens no menu: " + chart.menus);
 	}
 
-	private static void selectedAreaIsNotPannedUnseen() {
+	private static void draggingMovesASelectedArea() {
 		ChartPanel chart = chartOf(new Series("s"));
 		chart.setScale(2);
 		paint(chart);
 		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
-		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 100);
-		check(chart.getOrigin().x == 0 && chart.getOrigin().y == 0, "a drag on a selected area pans nothing: "
-				+ chart.getOrigin());
+		BufferedImage selected = paint(chart);
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK, 300, 200, 200, 150);
+		check(differences(selected, paint(chart)) > 0, "a drag moves the selected area");
+		check(chart.getOrigin().x == 0 && chart.getOrigin().y == 0, "and nothing else: " + chart.getOrigin());
+	}
+
+	private static void selectionBoxShowsInEveryDirection() {
+		ChartPanel chart = chartOf(new Series("s"));
+		chart.setScale(2);
+		BufferedImage before = paint(chart);
+		int keys = InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK;
+		chart.dispatchEvent(new MouseEvent(chart, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), keys, 500,
+				300, 1, false, 1));
+		chart.dispatchEvent(new MouseEvent(chart, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), keys, 150,
+				60, 1, false, 1));
+		check(differences(before, paint(chart)) > 0, "the box shows when dragging up and to the left");
 	}
 
 	private static void hiddenLegendTakesNoClicks() {
