@@ -5,6 +5,8 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
@@ -19,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -102,6 +105,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		copyPutsThePictureOnTheClipboard();
 		selectedAreaMovesSmoothly();
 		resetScaleShowsTheWholeChart();
 		scrollWithCtrlOrCommandZooms();
@@ -1261,6 +1265,39 @@ public class ChartTests {
 		BufferedImage moved = paint(chart);
 		scroll(chart, 0, 2);
 		check(differences(moved, paint(chart)) > 0, "a scroll moves a selected area");
+	}
+
+	private static void copyPutsThePictureOnTheClipboard() {
+		// a clipboard of our own, so that the real one is left alone
+		final Clipboard board = new Clipboard("test");
+		final JPopupMenu[] menu = new JPopupMenu[1];
+		ChartPanel chart = new ChartPanel() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			protected Clipboard clipboard() {
+				return board;
+			}
+
+			@Override
+			protected void showMenu(JPopupMenu shown, Point at) {
+				menu[0] = shown;
+			}
+		};
+		chart.setDataset(chartOf(new Series("s")).getDataset());
+		chart.setSize(800, 500);
+		click(chart, 3, 0, true, 300, 200);
+		for (java.awt.Component item : menu[0].getComponents()) {
+			if (item instanceof JMenuItem && "Copy".equals(((JMenuItem) item).getText())) {
+				((JMenuItem) item).doClick(0);
+			}
+		}
+		try {
+			BufferedImage copied = (BufferedImage) board.getData(DataFlavor.imageFlavor);
+			check(copied.getWidth() == 800 && copied.getHeight() == 500, "Copy puts the chart on the clipboard");
+		} catch (Exception e) {
+			check(false, "Copy puts the chart on the clipboard: " + e);
+		}
 	}
 
 	private static ChartPanel chartOf(Series s) {

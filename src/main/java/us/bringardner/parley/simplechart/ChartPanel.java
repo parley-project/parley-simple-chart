@@ -10,6 +10,10 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -701,7 +705,7 @@ public class ChartPanel extends JPanel {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				System.out.println("Copy");
+				actionCopyImage();
 
 			}
 		});
@@ -809,6 +813,50 @@ public class ChartPanel extends JPanel {
 		};
 		writer.start();
 		return writer;
+	}
+
+	/**
+	 * Put a picture of the whole chart, as Save as Image would write it, on the clipboard
+	 */
+	protected void actionCopyImage() {
+		if( getWidth() <= 0 || getHeight() <= 0 ) {
+			return;
+		}
+		final BufferedImage image = renderImage();
+		Transferable picture = new Transferable() {
+			@Override
+			public DataFlavor[] getTransferDataFlavors() {
+				return new DataFlavor[] { DataFlavor.imageFlavor };
+			}
+
+			@Override
+			public boolean isDataFlavorSupported(DataFlavor flavor) {
+				return DataFlavor.imageFlavor.equals(flavor);
+			}
+
+			@Override
+			public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+				if( !isDataFlavorSupported(flavor) ) {
+					throw new UnsupportedFlavorException(flavor);
+				}
+				return image;
+			}
+		};
+		try {
+			clipboard().setContents(picture, null);
+		} catch (IllegalStateException e) {
+			// another program has the clipboard busy
+			showCopyFailure(e);
+		}
+	}
+
+	protected Clipboard clipboard() {
+		return getToolkit().getSystemClipboard();
+	}
+
+	protected void showCopyFailure(Exception exc) {
+		JOptionPane.showMessageDialog(this, "Could not copy the chart: "+exc.getMessage(),
+				"Copy", JOptionPane.ERROR_MESSAGE);
 	}
 
 	protected void showSaveFailure(File file, Exception exc) {
