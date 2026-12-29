@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -16,6 +17,7 @@ import javax.imageio.ImageIO;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 import javax.swing.JCheckBox;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
@@ -97,6 +99,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		oneMenuPerClick();
 		smallMoneyAndNumbersKeepTheirDigits();
 		zoomedChartsAreDrawnNotEnlarged();
 		highResolutionScreensGetEveryPixel();
@@ -1047,6 +1050,62 @@ public class ChartTests {
 		} finally {
 			Locale.setDefault(before);
 		}
+	}
+
+	/** A panel that notes the menus it would show, as none can be shown here */
+	private static class MenuPanel extends ChartPanel {
+		private static final long serialVersionUID = 1L;
+		String menus = "";
+
+		@Override
+		protected void showMenu(JPopupMenu menu, Point at) {
+			menus += menu.getLabel() + " " + at.x + "," + at.y + ";";
+		}
+	}
+
+	private static MenuPanel menuPanel() {
+		MenuPanel chart = new MenuPanel();
+		Series s = new Series("s");
+		s.addSample(1, 10);
+		s.addSample(2, 20);
+		Dataset data = new Dataset();
+		data.addSeries(s);
+		chart.setDataset(data);
+		chart.setSize(800, 500);
+		chart.setShowLegend(true);
+		paint(chart);
+		return chart;
+	}
+
+	private static void click(ChartPanel chart, int button, int keys, boolean trigger, int x, int y) {
+		for (int id : new int[] { MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED }) {
+			chart.dispatchEvent(new MouseEvent(chart, id, System.currentTimeMillis(), keys, x, y, 1,
+					trigger && id == MouseEvent.MOUSE_PRESSED, button));
+		}
+	}
+
+	private static void oneMenuPerClick() {
+		MenuPanel chart = menuPanel();
+		ISeries s = chart.getDataset().getSeries().get(0);
+		// the legend is one entry, centered under the chart
+		int x = 400;
+		int y = 500 - 12;
+		click(chart, 3, 0, true, x, y);
+		check(chart.menus.equals("Actions 400,488;"), "right-click on the legend: " + chart.menus);
+		chart.menus = "";
+		click(chart, 3, 0, true, 300, 200);
+		check(chart.menus.equals("Edit 300,200;"), "right-click on the chart: " + chart.menus);
+		chart.menus = "";
+		click(chart, 1, InputEvent.CTRL_DOWN_MASK, true, x, y);
+		check(chart.menus.equals("Actions 400,488;") && s.isVisable(), "Ctrl-click on the legend: " + chart.menus);
+		chart.menus = "";
+		click(chart, 1, 0, false, x, y);
+		check(chart.menus.isEmpty() && !s.isVisable(), "a plain click still hides the series");
+		chart.setScale(2);
+		paint(chart);
+		chart.menus = "";
+		drag(chart, InputEvent.BUTTON1_DOWN_MASK | InputEvent.CTRL_DOWN_MASK, 150, 60, 500, 300);
+		check(chart.menus.isEmpty(), "a Ctrl-drag selects and opens no menu: " + chart.menus);
 	}
 
 	private static ChartPanel chartOf(Series s) {

@@ -199,6 +199,11 @@ public class ChartPanel extends JPanel {
 	private boolean showAxis=true;
 	private double scale=1.0;
 	private JPopupMenu popupmenu;
+	private JPopupMenu legendMenu;
+	// the press was one that asks for a menu, so the click does nothing else
+	private boolean menuClick;
+	// Ctrl-click on a Mac: its menu waits for the release, as Ctrl-drag selects an area
+	private boolean menuOnRelease;
 	// the axes, legend and data as last drawn, so that moving the mouse does not draw them again
 	private transient BufferedImage chartImage;
 	private volatile boolean chartImageCurrent;
@@ -339,7 +344,7 @@ public class ChartPanel extends JPanel {
 		setLayout(null);
 
 
-		final JPopupMenu pu = new JPopupMenu("Actions");
+		legendMenu = new JPopupMenu("Actions");
 		JMenuItem item = new JMenuItem("Change Color");
 		item.addActionListener(new ActionListener() {
 
@@ -351,7 +356,7 @@ public class ChartPanel extends JPanel {
 			}
 		});
 
-		pu.add(item);
+		legendMenu.add(item);
 
 		addMouseWheelListener(new MouseWheelListener() {
 
@@ -389,6 +394,8 @@ public class ChartPanel extends JPanel {
 
 			@Override
 			public void mousePressed(MouseEvent e) {
+				menuClick = false;
+				menuOnRelease = false;
 				if( tool != null ) {
 					MouseEvent forTool = inChart(e);
 					tool.mousePressed(forTool);
@@ -397,16 +404,17 @@ public class ChartPanel extends JPanel {
 						return;
 					}
 				} 
-				if( e.getButton() == 1 ) {
+				menuClick = e.getButton() == 3 || e.isPopupTrigger();
+				if( menuClick && e.getButton() != 1 ) {
+					openMenu(e.getPoint());
+				} else if( e.getButton() == 1 ) {
+					menuOnRelease = menuClick;
 					touchPoint = e.getPoint();
 					setCursor(new Cursor(Cursor.HAND_CURSOR));
 				} else if( e.getButton() == 2 ) {
 					touchPoint = e.getPoint();
 					setCursor(new Cursor(Cursor.S_RESIZE_CURSOR));
 					//System.out.println("set zoom="+zoomPoint);
-				} else if( e.getButton() == 3 ) {
-					marker = e.getPoint();
-					popupmenu.show(ChartPanel.this, marker.x, marker.y);
 				}
 			}
 
@@ -420,6 +428,11 @@ public class ChartPanel extends JPanel {
 						return;
 					}
 				} 
+
+				if( menuOnRelease && touchPoint != null && touchPoint.distance(e.getPoint()) < 4 ) {
+					movePoint = selectPoint = null;
+					openMenu(e.getPoint());
+				}
 
 				if( e.getButton() == 1 ) {
 					if( touchPoint != null ) {
@@ -441,6 +454,9 @@ public class ChartPanel extends JPanel {
 
 			@Override
 			public void mouseClicked(MouseEvent e) {
+				if( menuClick ) {
+					return;
+				}
 				if( tool != null ) {
 					MouseEvent forTool = inChart(e);
 					tool.mouseClicked(forTool);
@@ -470,9 +486,6 @@ public class ChartPanel extends JPanel {
 					if( e.getButton() == 1 ) {
 						label.series.setVisable(!label.series.isVisable());
 						repaint();
-					}  else if( e.getButton() == 3 ) {
-						popup = label;
-						pu.show(ChartPanel.this, x,y-5);
 					}
 				} else if( e.getButton() == 2 && e.getClickCount()==2 ) {
 					//System.out.println("doube clicked");
@@ -624,6 +637,27 @@ public class ChartPanel extends JPanel {
 		popupmenu.add(cut); 
 		popupmenu.add(copy); 
 		popupmenu.add(paste);  
+	}
+
+	/**
+	 * The menu for what is at a point on the panel: the series' own on its name in
+	 * the legend, otherwise the chart's
+	 */
+	private void openMenu(Point at) {
+		Point inChart = toChart(at);
+		for (XLabel label : legend) {
+			if( label.rectangle.contains(inChart) ) {
+				popup = label;
+				showMenu(legendMenu, at);
+				return;
+			}
+		}
+		marker = inChart;
+		showMenu(popupmenu, at);
+	}
+
+	protected void showMenu(JPopupMenu menu, Point at) {
+		menu.show(this, at.x, at.y);
 	}
 
 	/**
