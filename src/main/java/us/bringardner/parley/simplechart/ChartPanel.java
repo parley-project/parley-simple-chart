@@ -302,6 +302,16 @@ public class ChartPanel extends JPanel {
 	}
 
 	/**
+	 * Show the whole chart at normal size again: no selected area, zoom or pan
+	 */
+	public void resetZoom() {
+		selected = null;
+		origin = new Point(0, 0);
+		scale = 1.0;
+		repaint();
+	}
+
+	/**
 	 * The part of the chart between two points on the screen, or null if there is none
 	 */
 	private Rectangle chartArea(Point from, Point to) {

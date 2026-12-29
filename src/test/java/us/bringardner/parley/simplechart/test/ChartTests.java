@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JScrollPane;
 import javax.swing.JPopupMenu;
@@ -101,6 +102,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		resetScaleShowsTheWholeChart();
 		scrollWithCtrlOrCommandZooms();
 		dragSelectsAnArea();
 		topMarginCanBeSet();
@@ -1211,6 +1213,38 @@ public class ChartTests {
 		pane.validate();
 		scroll(chart, 0, 3);
 		check(pane.getViewport().getViewPosition().y > 0, "a plain scroll at normal size scrolls a pane around the chart");
+	}
+
+	private static JButton button(java.awt.Container parent, String text) {
+		for (java.awt.Component child : parent.getComponents()) {
+			if (child instanceof JButton && text.equals(((JButton) child).getText())) {
+				return (JButton) child;
+			}
+			if (child instanceof java.awt.Container) {
+				JButton found = button((java.awt.Container) child, text);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void resetScaleShowsTheWholeChart() {
+		ChartPanel controlled = chartOf(new Series("s"));
+		ChartControlPanel control = new ChartControlPanel(controlled);
+		ChartComboPanel combo = new ChartComboPanel();
+		ChartPanel line = combo.getLineChartPanel();
+		line.setDataset(controlled.getDataset());
+		line.setSize(800, 500);
+		for (Object[] pair : new Object[][] { { control, controlled }, { combo, line } }) {
+			ChartPanel chart = (ChartPanel) pair[1];
+			BufferedImage whole = paint(chart);
+			dragAndRelease(chart, InputEvent.BUTTON1_DOWN_MASK, 150, 60, 500, 300);
+			check(differences(whole, paint(chart)) > 0, "an area is selected");
+			button((java.awt.Container) pair[0], "Reset Scale").doClick();
+			check(differences(whole, paint(chart)) == 0, "Reset Scale shows the whole chart: " + pair[0].getClass().getSimpleName());
+		}
 	}
 
 	private static ChartPanel chartOf(Series s) {

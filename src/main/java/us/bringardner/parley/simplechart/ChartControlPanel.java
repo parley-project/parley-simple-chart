@@ -2,7 +2,6 @@ package us.bringardner.parley.simplechart;
 
 import java.awt.BorderLayout;
 import java.awt.Graphics2D;
-import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
@@ -115,7 +114,7 @@ public class ChartControlPanel extends JPanel {
 		btnNewButton = new JButton("Reset Scale");
 		btnNewButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				chartPanel.setOrigin(new Point(0,0));
+				chartPanel.resetZoom();
 				slider.setValue(slider.getMaximum()/2);
 				revalidate();
 				repaint();
