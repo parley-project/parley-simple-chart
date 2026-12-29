@@ -289,9 +289,14 @@ public class Dataset implements IDataset  {
 
 	@Override
 	public void addSeries(ISeries s) {
-		s.setSampleIconRendere(iconFor(series.size()));
+		// a series keeps an icon and a color of its own
+		if( s.getSampleIconRendere() == null ) {
+			s.setSampleIconRendere(iconFor(series.size()));
+		}
 		series.add(s);
-		s.setColor(colorFor(series.size()-1));
+		if( s.getColor() == null ) {
+			s.setColor(colorFor(series.size()-1));
+		}
 		if( iconSize != null) {
 			s.setIconSize(iconSize);
 		}

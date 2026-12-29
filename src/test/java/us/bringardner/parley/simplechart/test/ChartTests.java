@@ -94,6 +94,7 @@ public class ChartTests {
 		imageIsWrittenInTheBackground();
 		sampleLimitAppliesWithoutPainting();
 		samplesCanBeReadWhileAdding();
+		addSeriesKeepsAChosenColor();
 		System.out.println(failures == 0 ? "All tests passed" : failures + " check(s) failed");
 		if (failures > 0) {
 			System.exit(1);
@@ -930,6 +931,20 @@ public class ChartTests {
 				check(series.size() > 0, "the series keeps its samples");
 			}
 		}
+	}
+
+	private static void addSeriesKeepsAChosenColor() {
+		Series chosen = new Series("chosen");
+		chosen.setColor(Color.red);
+		IconRenderer icon = new DefaultSampleIconRenderer(Dataset.getIcons()[1]);
+		chosen.setSampleIconRendere(icon);
+		Series plain = new Series("plain");
+		Dataset data = new Dataset();
+		data.addSeries(chosen);
+		data.addSeries(plain);
+		check(chosen.getColor() == Color.red && chosen.getSampleIconRendere() == icon,
+				"addSeries keeps a series' own color and icon");
+		check(plain.getColor() != null && plain.getSampleIconRendere() != null, "addSeries gives an icon and a color");
 	}
 
 	private static ChartPanel chartOf(Series s) {
